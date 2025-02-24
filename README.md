@@ -3,14 +3,7 @@
 ## Using TogetherAI API
 
 ```
-# FX's API-KEY
-export TOGETHERAI_API_KEY=YOUR_TOGETHERAI_API_KEY
-
-# ZK's API-KEY
-export TOGETHERAI_API_KEY=YOUR_TOGETHERAI_API_KEY
-
-# Xuan's API-KEY
-export TOGETHERAI_API_KEY=YOUR_TOGETHERAI_API_KEY
+export TOGETHERAI_API_KEY=YOUR API KEY
 
 python main.py --model_name=together_ai/meta-llama/Llama-3-8b-chat-hf --algo_name=cot --shots=3 --dataset=gsm8k
 ```
