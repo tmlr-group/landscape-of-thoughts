@@ -62,8 +62,17 @@ def draw(dataset_name, plot_datas, splited_T_2D, A_matrix_2D, num_all_thoughts_w
     correct_x, correct_y, correct_weights, _, _ = process_chain_points(correct_chain_points)
 
     # Calculate thresholds for both sets
-    wrong_thresholds = np.percentile(wrong_weights, [20, 40, 60, 80])
-    correct_thresholds = np.percentile(correct_weights, [20, 40, 60, 80])
+    wrong_thresholds = np.percentile(wrong_weights, [20, 40, 60, 80]) if len(wrong_weights) > 0 else np.array([0.2, 0.4, 0.6, 0.8])
+    
+    # Handle the case where there are no correct answers
+    if len(correct_weights) > 0:
+        correct_thresholds = np.percentile(correct_weights, [20, 40, 60, 80])
+    else:
+        print("Warning: No correct answers found. Using default thresholds for correct answers.")
+        correct_thresholds = np.array([0.2, 0.4, 0.6, 0.8])
+        # Create empty arrays for correct segments
+        correct_x = np.array([])
+        correct_y = np.array([])
 
     # Lists to store segment data
     wrong_segments = []
@@ -71,20 +80,36 @@ def draw(dataset_name, plot_datas, splited_T_2D, A_matrix_2D, num_all_thoughts_w
     # Process wrong chains
     for i in range(5):
         if i == 0:
-            wrong_mask = wrong_weights <= wrong_thresholds[0]
-            correct_mask = correct_weights <= correct_thresholds[0]
+            wrong_mask = wrong_weights <= wrong_thresholds[0] if len(wrong_weights) > 0 else np.array([], dtype=bool)
+            correct_mask = correct_weights <= correct_thresholds[0] if len(correct_weights) > 0 else np.array([], dtype=bool)
         elif i == 4:
-            wrong_mask = wrong_weights > wrong_thresholds[3]
-            correct_mask = correct_weights > correct_thresholds[3]
+            wrong_mask = wrong_weights > wrong_thresholds[3] if len(wrong_weights) > 0 else np.array([], dtype=bool)
+            correct_mask = correct_weights > correct_thresholds[3] if len(correct_weights) > 0 else np.array([], dtype=bool)
         else:
-            wrong_mask = (wrong_weights > wrong_thresholds[i-1]) & (wrong_weights <= wrong_thresholds[i])
-            correct_mask = (correct_weights > correct_thresholds[i-1]) & (correct_weights <= correct_thresholds[i])
+            if len(wrong_weights) > 0:
+                wrong_mask = (wrong_weights > wrong_thresholds[i-1]) & (wrong_weights <= wrong_thresholds[i])
+            else:
+                wrong_mask = np.array([], dtype=bool)
+                
+            if len(correct_weights) > 0:
+                correct_mask = (correct_weights > correct_thresholds[i-1]) & (correct_weights <= correct_thresholds[i])
+            else:
+                correct_mask = np.array([], dtype=bool)
 
         # Get segments for both wrong and correct
-        wrong_x_segment = np.array(wrong_x)[wrong_mask]
-        wrong_y_segment = np.array(wrong_y)[wrong_mask]
-        correct_x_segment = np.array(correct_x)[correct_mask]
-        correct_y_segment = np.array(correct_y)[correct_mask]
+        if len(wrong_weights) > 0:
+            wrong_x_segment = np.array(wrong_x)[wrong_mask]
+            wrong_y_segment = np.array(wrong_y)[wrong_mask]
+        else:
+            wrong_x_segment = np.array([])
+            wrong_y_segment = np.array([])
+            
+        if len(correct_weights) > 0:
+            correct_x_segment = np.array(correct_x)[correct_mask]
+            correct_y_segment = np.array(correct_y)[correct_mask]
+        else:
+            correct_x_segment = np.array([])
+            correct_y_segment = np.array([])
 
         # Store segments and their scales
         wrong_segments.append((wrong_x_segment, wrong_y_segment))
@@ -96,41 +121,67 @@ def draw(dataset_name, plot_datas, splited_T_2D, A_matrix_2D, num_all_thoughts_w
         wrong_x_segment, wrong_y_segment = wrong_segments[i]
         correct_x_segment, correct_y_segment = correct_segments[i]
 
-        fig.add_trace(
-            go.Histogram2dContour(
-                x=wrong_x_segment,
-                y=wrong_y_segment,
-                colorscale="Reds",
-                showscale=False,
-                histfunc='count',
-                contours=dict(
-                    showlines=True,
-                    coloring='fill'
+        # Only add trace if there are points in the segment
+        if len(wrong_x_segment) > 0:
+            fig.add_trace(
+                go.Histogram2dContour(
+                    x=wrong_x_segment,
+                    y=wrong_y_segment,
+                    colorscale="Reds",
+                    showscale=False,
+                    histfunc='count',
+                    contours=dict(
+                        showlines=True,
+                        coloring='fill'
+                    ),
+                    autocontour=True,
+                    opacity=0.6,
+                    name=f'Wrong Range {i+1}'
                 ),
-                autocontour=True,
-                opacity=0.6,
-                name=f'Wrong Range {i+1}'
-            ),
-            row=1, col=i+1
-        )
+                row=1, col=i+1
+            )
+        else:
+            # Add an empty trace to maintain the subplot structure
+            fig.add_trace(
+                go.Scatter(
+                    x=[],
+                    y=[],
+                    mode='markers',
+                    showlegend=False
+                ),
+                row=1, col=i+1
+            )
 
-        fig.add_trace(
-            go.Histogram2dContour(
-                x=correct_x_segment,
-                y=correct_y_segment,
-                colorscale="Blues",
-                showscale=False,
-                histfunc='count',
-                contours=dict(
-                    showlines=True,
-                    coloring='fill'
+        # Only add trace if there are points in the segment
+        if len(correct_x_segment) > 0:
+            fig.add_trace(
+                go.Histogram2dContour(
+                    x=correct_x_segment,
+                    y=correct_y_segment,
+                    colorscale="Blues",
+                    showscale=False,
+                    histfunc='count',
+                    contours=dict(
+                        showlines=True,
+                        coloring='fill'
+                    ),
+                    autocontour=True,
+                    opacity=0.6,
+                    name=f'Correct Range {i+1}'
                 ),
-                autocontour=True,
-                opacity=0.6,
-                name=f'Correct Range {i+1}'
-            ),
-            row=2, col=i+1
-        )
+                row=2, col=i+1
+            )
+        else:
+            # Add an empty trace to maintain the subplot structure
+            fig.add_trace(
+                go.Scatter(
+                    x=[],
+                    y=[],
+                    mode='markers',
+                    showlegend=False
+                ),
+                row=2, col=i+1
+            )
 
 
     # Add anchors to both plots
@@ -272,11 +323,11 @@ def draw(dataset_name, plot_datas, splited_T_2D, A_matrix_2D, num_all_thoughts_w
 
     return fig
 
-def main(method="cot", model_name="Meta-Llama-3.1-70B-Instruct-Turbo", dataset_name="aqua", ROOT="./Landscape-Data",):
+def main(method="cot", model_name="Meta-Llama-3-8B-Instruct-Lite", dataset_name="aqua", ROOT="./Landscape-Data",):
 
-    METHODS = [method] if method else ['cot', 'l2m', 'mcts', 'tot']
-    MODELS = [model_name] if model_name else ['Llama-3.2-1B-Instruct', 'Llama-3.2-3B-Instruct', 'Meta-Llama-3.1-8B-Instruct-Turbo', 'Meta-Llama-3.1-70B-Instruct-Turbo']
-    DATASETS = [dataset_name] if dataset_name else ['aqua', 'mmlu', 'commonsenseqa', 'strategyqa']
+    METHODS = [method] # if method else ['cot', 'l2m', 'mcts', 'tot']
+    MODELS = [model_name] # if model_name else ['Llama-3.2-1B-Instruct', 'Llama-3.2-3B-Instruct', 'Meta-Llama-3.1-8B-Instruct-Turbo', 'Meta-Llama-3.1-70B-Instruct-Turbo']
+    DATASETS = [dataset_name] # if dataset_name else ['aqua', 'mmlu', 'commonsenseqa', 'strategyqa']
 
     for model in MODELS:
         for dataset in DATASETS: 
@@ -284,7 +335,7 @@ def main(method="cot", model_name="Meta-Llama-3.1-70B-Instruct-Turbo", dataset_n
                 model=model, 
                 dataset=dataset, 
                 plot_type='method',
-                total_sample=50,
+                methods=METHODS,
                 ROOT=ROOT
             )
             method_idx = 0
